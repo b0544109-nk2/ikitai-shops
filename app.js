@@ -250,6 +250,89 @@ async function extractFromImage(event) {
   finally { setBusy('extract', false); }
 }
 
+const SHARED_CONFIG_PATH = 'data/config.enc.json';
+const SHARED_ITERATIONS = 210000;
+let sharedBusy = false;
+
+function bytesToBase64(bytes) { return btoa(Array.from(new Uint8Array(bytes), byte => String.fromCharCode(byte)).join('')); }
+function base64ToBytes(text) { return Uint8Array.from(atob(text.replace(/\s/g, '')), char => char.charCodeAt(0)); }
+
+async function deriveSharedKey(passphrase, salt, iterations) {
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+async function encryptShared(passphrase, obj) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveSharedKey(passphrase, salt, SHARED_ITERATIONS);
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return { v: 1, kdf: 'PBKDF2-SHA256', iterations: SHARED_ITERATIONS, salt: bytesToBase64(salt), iv: bytesToBase64(iv), data: bytesToBase64(data) };
+}
+
+async function decryptShared(passphrase, enc) {
+  if (!enc || enc.v !== 1 || typeof enc.salt !== 'string' || typeof enc.iv !== 'string' || typeof enc.data !== 'string') throw new Error('共有設定の形式が正しくありません。');
+  const key = await deriveSharedKey(passphrase, base64ToBytes(enc.salt), Number(enc.iterations) || SHARED_ITERATIONS);
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBytes(enc.iv) }, key, base64ToBytes(enc.data)); }
+  catch { throw new Error('復号できませんでした。合言葉を確認してください。'); }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plain));
+}
+
+async function putFileToGitHub(path, text, config, message) {
+  const headers = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${config.githubToken}`, 'X-GitHub-Api-Version': '2022-11-28' };
+  const base = `https://api.github.com/repos/${config.repo.split('/').map(encodeURIComponent).join('/')}`;
+  const branch = config.branch || (await requestJSON(base, { headers })).default_branch;
+  if (!branch) throw new Error('保存先ブランチを特定できません。設定で指定してください。');
+  const endpoint = `${base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
+  let sha;
+  try { const file = await requestJSON(`${endpoint}?ref=${encodeURIComponent(branch)}`, { headers, cache: 'no-store' }); if (file && file.sha) sha = file.sha; } catch { sha = undefined; }
+  const body = { message, content: encodeBase64(text), branch };
+  if (sha) body.sha = sha;
+  await requestJSON(endpoint, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+
+function formSettings() {
+  const form = $('#settings-form');
+  return Object.fromEntries(['geminiKey', 'githubToken', 'repo', 'branch', 'model'].map(key => [key, form.elements[key].value.trim()]));
+}
+
+async function publishShared() {
+  if (sharedBusy) return;
+  const passphrase = $('#shared-passphrase').value;
+  if (passphrase.length < 8) { $('#shared-message').textContent = '合言葉は8文字以上にしてください。'; return; }
+  const next = formSettings();
+  if (!next.geminiKey || !next.githubToken || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(next.repo)) { $('#shared-message').textContent = '先にGemini APIキー・GitHubトークン・対象リポジトリを入力してください。'; return; }
+  sharedBusy = true; $('#shared-message').textContent = '暗号化して保存しています…';
+  try {
+    const enc = await encryptShared(passphrase, next);
+    await putFileToGitHub(SHARED_CONFIG_PATH, JSON.stringify(enc, null, 2) + '\n', next, 'Update shared (encrypted) settings');
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); settings = next; } catch { /* この端末への保存失敗は共有保存の成否に影響しない */ }
+    $('#shared-message').textContent = '共有設定を保存しました。別のブラウザでは、設定画面で合言葉を入れて「共有設定を読み込む」を押してください。反映まで少し時間がかかります。';
+  } catch (error) { $('#shared-message').textContent = error.message; }
+  finally { sharedBusy = false; }
+}
+
+async function loadShared() {
+  if (sharedBusy) return;
+  const passphrase = $('#shared-passphrase').value;
+  if (!passphrase) { $('#shared-message').textContent = '合言葉を入力してください。'; return; }
+  sharedBusy = true; $('#shared-message').textContent = '共有設定を読み込んでいます…';
+  try {
+    const response = await fetch(`./${SHARED_CONFIG_PATH}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('共有設定がまだ保存されていません。先に使っているブラウザで「共有設定を保存」を押してください。');
+    const next = await decryptShared(passphrase, await response.json());
+    for (const key of ['geminiKey', 'githubToken', 'repo', 'branch', 'model']) if (typeof next[key] !== 'string') next[key] = '';
+    settings = next;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* 保存できなくても、この画面を開いている間は使える */ }
+    const form = $('#settings-form');
+    for (const key of ['geminiKey', 'githubToken', 'repo', 'branch', 'model']) form.elements[key].value = next[key] || (key === 'model' ? 'gemini-2.5-flash' : '');
+    $('#shared-message').textContent = '共有設定を読み込みました。このブラウザでも抽出・保存が使えます。';
+    $('#settings-message').textContent = '';
+  } catch (error) { $('#shared-message').textContent = error.message; }
+  finally { sharedBusy = false; }
+}
+
 function encodeBase64(text) { return btoa(Array.from(new TextEncoder().encode(text), byte => String.fromCharCode(byte)).join('')); }
 function decodeBase64(text) { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(text.replace(/\s/g, '')), char => char.charCodeAt(0))); }
 
@@ -305,7 +388,7 @@ $('#open-settings').addEventListener('click', () => {
   for (const key of ['geminiKey', 'githubToken', 'repo', 'branch', 'model']) $('#settings-form').elements[key].value = settings[key] || (key === 'model' ? 'gemini-2.5-flash' : '');
   $('#settings-message').textContent = ''; $('#settings').showModal();
 });
-$('#settings').addEventListener('close', () => { for (const key of ['geminiKey', 'githubToken']) $('#settings-form').elements[key].value = ''; });
+$('#settings').addEventListener('close', () => { for (const key of ['geminiKey', 'githubToken']) $('#settings-form').elements[key].value = ''; $('#shared-passphrase').value = ''; });
 $('#settings-form').addEventListener('submit', event => {
   event.preventDefault();
   const next = Object.fromEntries(new FormData(event.currentTarget).entries());
@@ -319,6 +402,8 @@ $('#clear-settings').addEventListener('click', () => {
 });
 for (const key of ['search', 'area', 'genre', 'status']) $(`#${key}`).addEventListener('input', render);
 $('#reset').addEventListener('click', () => { for (const key of ['search', 'area', 'genre', 'status']) $(`#${key}`).value = ''; render(); });
+$('#publish-shared').addEventListener('click', publishShared);
+$('#load-shared').addEventListener('click', loadShared);
 $('#extract-form').addEventListener('submit', extract);
 $('#image-form').addEventListener('submit', extractFromImage);
 $('#shop-form').addEventListener('submit', saveShop);

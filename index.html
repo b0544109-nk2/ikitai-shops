@@ -43,6 +43,11 @@
       <div class="actions"><button class="primary" type="submit">設定を保存</button><button id="clear-settings" type="button" class="quiet">設定を削除</button></div>
       <p id="settings-message" role="status"></p>
     </form>
+    <h3>共有設定（暗号化）</h3>
+    <p class="note">キー類を合言葉で暗号化してリポジトリに保存すると、別のブラウザでも合言葉だけで読み込めます。公開されるのは暗号文だけで、キーそのものは載りません。合言葉を忘れると復号できません。</p>
+    <label>合言葉（8文字以上）<input id="shared-passphrase" type="password" autocomplete="off" spellcheck="false"></label>
+    <div class="actions"><button id="publish-shared" type="button" class="primary">共有設定を保存</button><button id="load-shared" type="button" class="quiet">共有設定を読み込む</button></div>
+    <p id="shared-message" role="status"></p>
   </dialog>
   <dialog id="add" class="wide" aria-labelledby="add-title">
     <div class="dialog-head"><h2 id="add-title">お店を登録</h2><button class="close quiet" aria-label="登録画面を閉じる">閉じる ×</button></div>
