@@ -167,16 +167,33 @@ async function requestJSON(url, options = {}) {
   try { return await response.json(); } catch { throw new Error('APIから有効なJSONが返りませんでした。'); }
 }
 
+let geminiFallbackNote = '';
 async function requestGemini(url, options) {
+  geminiFallbackNote = '';
   const delays = [2000, 5000];
+  let lastError;
   for (let attempt = 0; ; attempt++) {
     try { return await requestJSON(url, options); }
     catch (error) {
+      lastError = error;
       const retryable = !error.status || [429, 500, 502, 503].includes(error.status);
-      if (!retryable || attempt >= delays.length) throw error;
+      if (!retryable) throw error;
+      if (attempt >= delays.length) break;
       await new Promise(resolve => setTimeout(resolve, delays[attempt]));
     }
   }
+  // 同じモデルで再試行しても駄目なら、モデルを1回だけ変えて試す。
+  const match = url.match(/\/models\/([^/:]+):generateContent/);
+  if (match) {
+    const current = decodeURIComponent(match[1]);
+    const fallback = current === 'gemini-3.8-flash' ? 'gemini-3.6-flash' : 'gemini-3.8-flash';
+    try {
+      const result = await requestJSON(url.replace(`/models/${match[1]}:generateContent`, `/models/${encodeURIComponent(fallback)}:generateContent`), options);
+      geminiFallbackNote = `（混雑のためモデルを ${fallback} に切り替えて抽出しました）`;
+      return result;
+    } catch { /* フォールバックも失敗したら、元のエラーをそのまま投げる */ }
+  }
+  throw lastError;
 }
 
 function inferSource(url) {
@@ -214,7 +231,7 @@ async function extract(event) {
     const draft = Object.fromEntries(KEYS.map(key => [key, parsed[key] ?? template[key]]));
     for (const key of ['id', 'url', 'source_type', 'source_by', 'status', 'added_at']) draft[key] = template[key];
     validateShop(draft); fillDraft(draft); $('#snippet').value = ''; $('#save-message').textContent = '';
-    $('#extract-message').textContent = '抽出しました。内容を確認・編集してから保存してください。';
+    $('#extract-message').textContent = '抽出しました。内容を確認・編集してから保存してください。' + geminiFallbackNote;
   } catch (error) { $('#extract-message').textContent = `${error.message} 手入力で登録できます。`; }
   finally { setBusy('extract', false); }
 }
@@ -257,7 +274,7 @@ async function extractFromImage(event) {
     const draft = Object.fromEntries(KEYS.map(key => [key, parsed[key] ?? template[key]]));
     for (const key of ['id', 'url', 'source_type', 'source_by', 'status', 'added_at']) draft[key] = template[key];
     validateShop(draft); fillDraft(draft); $('#snippet').value = ''; $('#save-message').textContent = '';
-    $('#extract-message').textContent = '抽出しました。内容を確認・編集してから保存してください。';
+    $('#extract-message').textContent = '抽出しました。内容を確認・編集してから保存してください。' + geminiFallbackNote;
   } catch (error) { $('#extract-message').textContent = `${error.message} 手入力で登録できます。`; }
   finally { setBusy('extract', false); }
 }
