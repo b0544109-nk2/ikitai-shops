@@ -46,8 +46,9 @@
   </dialog>
   <dialog id="add" class="wide" aria-labelledby="add-title">
     <div class="dialog-head"><h2 id="add-title">お店を登録</h2><button class="close quiet" aria-label="登録画面を閉じる">閉じる ×</button></div>
-    <p>01 リンクから読み込む → 02 内容を確認・編集 → 03 保存</p>
+    <p>01 リンク・画像から読み込む → 02 内容を確認・編集 → 03 保存</p>
     <form id="extract-form"><label>お店のURL<input id="source-url" type="url" placeholder="https://…" required></label><div class="actions"><button id="extract" class="primary" type="submit">URLから情報を抽出</button><button id="manual" type="button" class="quiet">手入力する</button></div></form>
+    <form id="image-form"><label>画像から読み込む（お店のスクショ・看板・メニューなど）<input id="source-image" type="file" accept="image/*"></label><div class="actions"><button id="extract-image" class="primary" type="submit">画像から情報を抽出</button></div></form>
     <p id="extract-message" role="status"></p>
     <form id="shop-form">
       <fieldset id="editor"><legend>内容のプレビュー・編集</legend><p class="note">抽出結果は候補です。店名・価格・営業時間を出典と照合してください。手入力は店名だけでも始められます。</p><div id="fields" class="field-grid"></div></fieldset>
