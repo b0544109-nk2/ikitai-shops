@@ -1,0 +1,50 @@
+[
+  {
+    "id": "sample-001",
+    "name": "炭火と小皿 こもれび（サンプル）",
+    "area": "中野",
+    "station": "中野駅 徒歩5分",
+    "genre": "居酒屋",
+    "price": "夜 3,000〜4,000円",
+    "hours": "17:00〜23:00／水曜定休（架空）",
+    "url": "https://example.com/komorebi",
+    "source_type": "link",
+    "source_by": "junichi",
+    "status": "want",
+    "memo": "炭火焼きと季節の小皿が気になる。仕事帰りにふたりで。※架空の店舗です。",
+    "image": null,
+    "added_at": "2026-11-29T05:00:00.000Z"
+  },
+  {
+    "id": "sample-002",
+    "name": "路地裏ビストロ 灯（サンプル）",
+    "area": "吉祥寺",
+    "station": "吉祥寺駅 徒歩8分",
+    "genre": "ビストロ",
+    "price": "夜 5,000〜6,000円",
+    "hours": "18:00〜22:30／月曜定休（架空）",
+    "url": "https://example.com/akari",
+    "source_type": "instagram",
+    "source_by": "mio",
+    "status": "reserved",
+    "memo": "週末の候補。予約済み表示のサンプルで、実際の予約はありません。",
+    "image": null,
+    "added_at": "2026-11-28T10:30:00.000Z"
+  },
+  {
+    "id": "sample-003",
+    "name": "喫茶 余白（サンプル）",
+    "area": "高円寺",
+    "station": "高円寺駅 徒歩3分",
+    "genre": "喫茶・カフェ",
+    "price": "昼 1,000〜2,000円",
+    "hours": "10:00〜18:00／木曜定休（架空）",
+    "url": "https://example.com/yohaku",
+    "source_type": "x",
+    "source_by": "junichi",
+    "status": "visited",
+    "memo": "固めのプリンと深煎り珈琲。訪問済み表示のサンプルです。",
+    "image": null,
+    "added_at": "2026-11-27T03:00:00.000Z"
+  }
+]

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>行きたい店リスト | ikitai-shops</title>
+  <meta name="description" content="気になるお店を集めて、次のお出かけを楽しみに。">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="app-header"><div class="header-inner">
+    <div><h1>行きたい店リスト</h1><p class="subtitle">気になる店を集めておく場所 · ikitai-shops</p></div>
+    <div class="header-actions"><button id="open-add" class="primary">＋ お店を登録</button><button id="open-settings" class="quiet">設定</button></div>
+  </div></header>
+  <main>
+    <section aria-labelledby="list-title">
+      <div class="section-heading"><h2 id="list-title">お店のリスト</h2><span id="count" aria-live="polite"></span></div>
+      <div class="filters">
+        <label class="search">店名を検索<input id="search" type="search" placeholder="気になるお店の名前" autocomplete="off"></label>
+        <label>エリア<select id="area"><option value="">すべてのエリア</option></select></label>
+        <label>ジャンル<select id="genre"><option value="">すべてのジャンル</option></select></label>
+        <label>状態<select id="status"><option value="">すべての状態</option><option value="want">行きたい</option><option value="reserved">予約済み</option><option value="visited">訪問済み</option></select></label>
+        <button id="reset" class="quiet">条件をクリア</button>
+      </div>
+      <p id="list-message" role="status">お店を読み込んでいます…</p>
+      <div id="cards" class="cards"></div>
+    </section>
+    <footer>ikitai-shops <span>小さな「行きたい」が、次の楽しみに。</span><p>初期データの3店舗は架空のサンプルです。</p></footer>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-head"><span class="eyebrow">お店の詳細</span><button class="close quiet" aria-label="詳細を閉じる">閉じる ×</button></div><div id="detail-body"></div></dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title">このブラウザの設定</h2><button class="close quiet" aria-label="設定を閉じる">閉じる ×</button></div>
+    <p>設定なしでもリストの閲覧・手入力・JSON作成ができます。</p>
+    <form id="settings-form">
+      <label>Gemini APIキー<input name="geminiKey" type="password" autocomplete="off" spellcheck="false"></label>
+      <label>GitHub 保存用トークン<input name="githubToken" type="password" autocomplete="off" spellcheck="false"></label>
+      <label>対象リポジトリ（owner/repo）<input name="repo" placeholder="your-name/ikitai-shops" pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" autocomplete="off"></label>
+      <label>保存先ブランチ（空欄なら既定ブランチ）<input name="branch" placeholder="例：main" autocomplete="off"></label>
+      <label>Gemini モデル<input name="model" value="gemini-2.5-flash" pattern="[A-Za-z0-9._-]+" required></label>
+      <p class="note">キーはこのサイトの localStorage にのみ保管します。抽出時はGoogle、保存時はGitHubの公式APIに認証のため直接送信します。共有端末では使用後に設定を削除してください。同じオリジンのスクリプトから読み取れるため、自分で管理するサイトで利用してください。</p>
+      <div class="actions"><button class="primary" type="submit">設定を保存</button><button id="clear-settings" type="button" class="quiet">設定を削除</button></div>
+      <p id="settings-message" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="add" class="wide" aria-labelledby="add-title">
+    <div class="dialog-head"><h2 id="add-title">お店を登録</h2><button class="close quiet" aria-label="登録画面を閉じる">閉じる ×</button></div>
+    <p>01 リンクから読み込む → 02 内容を確認・編集 → 03 保存</p>
+    <form id="extract-form"><label>お店のURL<input id="source-url" type="url" placeholder="https://…" required></label><div class="actions"><button id="extract" class="primary" type="submit">URLから情報を抽出</button><button id="manual" type="button" class="quiet">手入力する</button></div></form>
+    <p id="extract-message" role="status"></p>
+    <form id="shop-form">
+      <fieldset id="editor"><legend>内容のプレビュー・編集</legend><p class="note">抽出結果は候補です。店名・価格・営業時間を出典と照合してください。手入力は店名だけでも始められます。</p><div id="fields" class="field-grid"></div></fieldset>
+      <div class="actions"><button id="save-shop" type="submit" class="primary">GitHubに保存</button><button id="copy-json" type="button" class="quiet">JSONを生成・コピー</button><button id="new-shop" type="button" class="quiet">新しい入力</button></div>
+      <p id="save-message" role="status"></p>
+      <label>JSONスニペット（コピーできない場合は選択してコピー）<textarea id="snippet" rows="8" readonly spellcheck="false"></textarea></label>
+    </form>
+  </dialog>
+</body>
+</html>
