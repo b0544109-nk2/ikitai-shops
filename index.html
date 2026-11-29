@@ -38,7 +38,7 @@
       <label>GitHub 保存用トークン<input name="githubToken" type="password" autocomplete="off" spellcheck="false"></label>
       <label>対象リポジトリ（owner/repo）<input name="repo" placeholder="your-name/ikitai-shops" pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" autocomplete="off"></label>
       <label>保存先ブランチ（空欄なら既定ブランチ）<input name="branch" placeholder="例：main" autocomplete="off"></label>
-      <label>Gemini モデル<input name="model" value="gemini-2.5-flash" pattern="[A-Za-z0-9._-]+" required></label>
+      <label>Gemini モデル<input name="model" value="gemini-3.8-flash" pattern="[A-Za-z0-9._-]+" required></label>
       <p class="note">キーはこのサイトの localStorage にのみ保管します。抽出時はGoogle、保存時はGitHubの公式APIに認証のため直接送信します。共有端末では使用後に設定を削除してください。同じオリジンのスクリプトから読み取れるため、自分で管理するサイトで利用してください。</p>
       <div class="actions"><button class="primary" type="submit">設定を保存</button><button id="clear-settings" type="button" class="quiet">設定を削除</button></div>
       <p id="settings-message" role="status"></p>
